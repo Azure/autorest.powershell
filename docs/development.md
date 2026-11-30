@@ -107,7 +107,25 @@ autorest --use:/path/to/autorest.powershell <...arguments>
 
 ### Testing
 
-COMING SOON.
+Run the isolated command-runtime regression tests with Pester 4 or later:
+
+```powershell
+Invoke-Pester -Path ./tests/runtime
+```
+
+These tests compile the runtime source and exercise HTTP timeouts, PowerShell
+error-action handling, and asynchronous pipeline output without Azure access.
+To test a generated copy, pass `RuntimePath` and its runtime namespace:
+
+```powershell
+Invoke-Pester -Script @{
+  Path = './tests/runtime/AsyncCommandRuntime.Tests.ps1'
+  Parameters = @{
+    RuntimePath = '<generated-module>/generated/runtime/AsyncCommandRuntime.cs'
+    RuntimeNamespace = 'Microsoft.Azure.PowerShell.Cmdlets.DesktopVirtualization.Runtime'
+  }
+}
+```
 
 # Contributing
 
