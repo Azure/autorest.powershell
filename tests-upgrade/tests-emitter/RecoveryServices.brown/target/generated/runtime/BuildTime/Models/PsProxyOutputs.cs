@@ -210,7 +210,8 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.RecoveryServices.Runtime.PowerShell
         // parameters, either via IDynamicParameters (compiled private cmdlets) or via its own `dynamicparam`
         // block (custom-fronted cmdlets, which wrap a hand-written function in custom/ instead of a private
         // cmdlet). For every other cmdlet this emits nothing (zero diff), so it is a no-op that just forwards
-        // the wrapped command's runtime parameters through the proxy.
+        // the wrapped command's runtime parameters through the proxy. Generated cmdlets expose
+        // argument-independent Change Safety parameters; custom functions may depend on bound arguments.
         private bool HasDynamicParameters() => VariantGroup.Variants.Any(v =>
         {
             if (v.IsFunction)
@@ -242,8 +243,18 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.RecoveryServices.Runtime.PowerShell
 {GetParameterSetToCmdletMapping()}
 {Indent}if (-not $mapping.ContainsKey($parameterSet)) {{ $parameterSet = @($mapping.Keys)[0] }}
 {Indent}try {{
-{Indent}{Indent}$targetCmd = $ExecutionContext.InvokeCommand.GetCommand(($mapping[$parameterSet]), [System.Management.Automation.CommandTypes]::Cmdlet -bor [System.Management.Automation.CommandTypes]::Function, $PSBoundParameters)
-{Indent}{Indent}$dynamicParams = @($targetCmd.Parameters.GetEnumerator() | Microsoft.PowerShell.Core\Where-Object {{ $_.Value.IsDynamic }})
+{Indent}{Indent}$targetCmd = $ExecutionContext.InvokeCommand.GetCommand(($mapping[$parameterSet]), [System.Management.Automation.CommandTypes]::Cmdlet -bor [System.Management.Automation.CommandTypes]::Function)
+{Indent}{Indent}if ($targetCmd -and $targetCmd.CommandType -eq [System.Management.Automation.CommandTypes]::Function) {{
+{Indent}{Indent}{Indent}$targetCmd = $ExecutionContext.InvokeCommand.GetCommand(($mapping[$parameterSet]), [System.Management.Automation.CommandTypes]::Function, $PSBoundParameters)
+{Indent}{Indent}}}
+{Indent}{Indent}if ($null -eq $targetCmd) {{
+{Indent}{Indent}{Indent}throw ""Cannot find command '$($mapping[$parameterSet])'.""
+{Indent}{Indent}}}
+{Indent}{Indent}$targetParameters = $targetCmd.Parameters
+{Indent}{Indent}if ($null -eq $targetParameters) {{
+{Indent}{Indent}{Indent}throw ""Cannot retrieve parameter metadata for command '$($mapping[$parameterSet])'.""
+{Indent}{Indent}}}
+{Indent}{Indent}$dynamicParams = @($targetParameters.GetEnumerator() | Microsoft.PowerShell.Core\Where-Object {{ $_.Value.IsDynamic }})
 {Indent}{Indent}if ($dynamicParams.Length -gt 0) {{
 {Indent}{Indent}{Indent}$paramDictionary = [System.Management.Automation.RuntimeDefinedParameterDictionary]::new()
 {Indent}{Indent}{Indent}foreach ($param in $dynamicParams) {{
