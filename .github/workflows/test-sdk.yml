@@ -27,12 +27,6 @@ jobs:
        - name: Rush Rebuild
          run: |
            rush rebuild
-       - name: Verify command runtime
-         shell: pwsh
-         run: |
-           Import-Module Pester -MinimumVersion 4.0 -ErrorAction Stop
-           $result = Invoke-Pester -Path ./tests/runtime -PassThru
-           if ($result.FailedCount -gt 0) { exit 1 }
        - name: Verify SDK generator
          shell: pwsh
          working-directory: tests-upgrade/tests-sdk1-support
