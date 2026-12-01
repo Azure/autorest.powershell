@@ -210,8 +210,7 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.DevOpsInfrastructure.Runtime.PowerS
         // parameters, either via IDynamicParameters (compiled private cmdlets) or via its own `dynamicparam`
         // block (custom-fronted cmdlets, which wrap a hand-written function in custom/ instead of a private
         // cmdlet). For every other cmdlet this emits nothing (zero diff), so it is a no-op that just forwards
-        // the wrapped command's runtime parameters through the proxy. Generated cmdlets expose
-        // argument-independent Change Safety parameters; custom functions may depend on bound arguments.
+        // the wrapped command's runtime parameters through the proxy.
         private bool HasDynamicParameters() => VariantGroup.Variants.Any(v =>
         {
             if (v.IsFunction)
@@ -243,10 +242,9 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.DevOpsInfrastructure.Runtime.PowerS
 {GetParameterSetToCmdletMapping()}
 {Indent}if (-not $mapping.ContainsKey($parameterSet)) {{ $parameterSet = @($mapping.Keys)[0] }}
 {Indent}try {{
+{Indent}{Indent}# Current dynamic parameters are argument-independent. Omit bound arguments here
+{Indent}{Indent}# so validation runs during normal invocation, not metadata discovery.
 {Indent}{Indent}$targetCmd = $ExecutionContext.InvokeCommand.GetCommand(($mapping[$parameterSet]), [System.Management.Automation.CommandTypes]::Cmdlet -bor [System.Management.Automation.CommandTypes]::Function)
-{Indent}{Indent}if ($targetCmd -and $targetCmd.CommandType -eq [System.Management.Automation.CommandTypes]::Function) {{
-{Indent}{Indent}{Indent}$targetCmd = $ExecutionContext.InvokeCommand.GetCommand(($mapping[$parameterSet]), [System.Management.Automation.CommandTypes]::Function, $PSBoundParameters)
-{Indent}{Indent}}}
 {Indent}{Indent}if ($null -eq $targetCmd) {{
 {Indent}{Indent}{Indent}throw ""Cannot find command '$($mapping[$parameterSet])'.""
 {Indent}{Indent}}}
