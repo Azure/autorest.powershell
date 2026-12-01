@@ -780,10 +780,6 @@ namespace Microsoft.Rest.ClientRuntime.PowerShell
                 // }
                 throw ProcessRecordAsyncTask.Exception;
             }
-            if (ProcessRecordAsyncTask.IsCanceled)
-            {
-                ProcessRecordAsyncTask.GetAwaiter().GetResult();
-            }
         }
         public Microsoft.Rest.ClientRuntime.SendAsyncStep Wrap(Microsoft.Rest.ClientRuntime.SendAsyncStep func) => func.Target.GetType().Name != "Closure" ? func : (p1, p2, p3) => ExecuteSync<System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage>>(() => func(p1, p2, p3));
         public System.Collections.Generic.IEnumerable<Microsoft.Rest.ClientRuntime.SendAsyncStep> Wrap(System.Collections.Generic.IEnumerable<Microsoft.Rest.ClientRuntime.SendAsyncStep> funcs) => funcs?.Select(Wrap);

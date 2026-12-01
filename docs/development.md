@@ -107,21 +107,25 @@ autorest --use:/path/to/autorest.powershell <...arguments>
 
 ### Testing
 
-Run the isolated command-runtime regression tests with Pester 4 or later:
+Run the isolated HTTP-timeout regression tests with Pester 4 or later on .NET 5+:
 
 ```powershell
 Invoke-Pester -Path ./tests/runtime
 ```
 
-These tests compile the runtime source and exercise HTTP timeouts, PowerShell
-error-action handling, and asynchronous pipeline output without Azure access.
-To test a generated copy, pass `RuntimePath` and its runtime namespace:
+These tests compile the HTTP transport and command runtimes and exercise timeout
+errors, unchanged cancellation behavior, background jobs, and asynchronous pipeline
+output without Azure access. The fix recognizes the nested `TimeoutException`
+reported by `HttpClient` on .NET 5+; it leaves other cancellations unchanged.
+To test generated copies, pass their paths and runtime namespace:
 
 ```powershell
 Invoke-Pester -Script @{
   Path = './tests/runtime/AsyncCommandRuntime.Tests.ps1'
   Parameters = @{
     RuntimePath = '<generated-module>/generated/runtime/AsyncCommandRuntime.cs'
+    TransportPath = '<generated-module>/generated/runtime/ISendAsync.cs'
+    JobPath = '<generated-module>/generated/runtime/AsyncJob.cs'
     RuntimeNamespace = 'Microsoft.Azure.PowerShell.Cmdlets.DesktopVirtualization.Runtime'
   }
 }
