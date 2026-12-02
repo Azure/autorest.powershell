@@ -245,13 +245,7 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.RecoveryServicesDataReplication.Run
 {Indent}{Indent}# Current dynamic parameters are argument-independent. Omit bound arguments here
 {Indent}{Indent}# so validation runs during normal invocation, not metadata discovery.
 {Indent}{Indent}$targetCmd = $ExecutionContext.InvokeCommand.GetCommand(($mapping[$parameterSet]), [System.Management.Automation.CommandTypes]::Cmdlet -bor [System.Management.Automation.CommandTypes]::Function)
-{Indent}{Indent}if ($null -eq $targetCmd) {{
-{Indent}{Indent}{Indent}throw ""Cannot find command '$($mapping[$parameterSet])'.""
-{Indent}{Indent}}}
 {Indent}{Indent}$targetParameters = $targetCmd.Parameters
-{Indent}{Indent}if ($null -eq $targetParameters) {{
-{Indent}{Indent}{Indent}throw ""Cannot retrieve parameter metadata for command '$($mapping[$parameterSet])'.""
-{Indent}{Indent}}}
 {Indent}{Indent}$dynamicParams = @($targetParameters.GetEnumerator() | Microsoft.PowerShell.Core\Where-Object {{ $_.Value.IsDynamic }})
 {Indent}{Indent}if ($dynamicParams.Length -gt 0) {{
 {Indent}{Indent}{Indent}$paramDictionary = [System.Management.Automation.RuntimeDefinedParameterDictionary]::new()
