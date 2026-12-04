@@ -8,13 +8,12 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.DataProtection.Cmdlets
     using Microsoft.Azure.PowerShell.Cmdlets.DataProtection.Runtime.Cmdlets;
     using System;
 
-    /// <summary>A long-running resource action.</summary>
     /// <remarks>
     /// [OpenAPI] Undelete=>POST:"/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.DataProtection/backupVaults/{vaultName}/deletedBackupInstances/{backupInstanceName}/undelete"
     /// </remarks>
     [global::System.Management.Automation.Cmdlet(global::System.Management.Automation.VerbsData.Restore, @"AzDataProtectionDeletedBackupInstance_Undelete", SupportsShouldProcess = true)]
     [global::System.Management.Automation.OutputType(typeof(bool))]
-    [global::Microsoft.Azure.PowerShell.Cmdlets.DataProtection.Description(@"A long-running resource action.")]
+    [global::Microsoft.Azure.PowerShell.Cmdlets.DataProtection.Description(@"")]
     [global::Microsoft.Azure.PowerShell.Cmdlets.DataProtection.Generated]
     [global::Microsoft.Azure.PowerShell.Cmdlets.DataProtection.HttpPath(Path = "/subscriptions/{subscriptionId}/resourceGroups/{resourceGroupName}/providers/Microsoft.DataProtection/backupVaults/{vaultName}/deletedBackupInstances/{backupInstanceName}/undelete", ApiVersion = "2025-09-01")]
     public partial class RestoreAzDataProtectionDeletedBackupInstance_Undelete : global::System.Management.Automation.PSCmdlet,

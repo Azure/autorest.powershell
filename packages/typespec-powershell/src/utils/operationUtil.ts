@@ -32,8 +32,8 @@ import {
 import {
   getWireName,
   SdkClient,
-  listOperationGroups,
-  listOperationsInOperationGroup,
+  listSubClients,
+  listOperationsInClient,
   SdkContext
 } from "@azure-tools/typespec-client-generator-core";
 import { listOperations } from "./clientUtils.js";
@@ -395,7 +395,7 @@ export function hasPagingOperations(
   client: SdkClient,
   dpgContext: SdkContext
 ) {
-  const clientOperations = listOperationsInOperationGroup(dpgContext, client);
+  const clientOperations = listOperationsInClient(dpgContext, client);
   for (const clientOp of clientOperations) {
     const route = ignoreDiagnostics(getHttpOperation(program, clientOp));
     // ignore overload base operation
@@ -406,12 +406,9 @@ export function hasPagingOperations(
       return true;
     }
   }
-  const operationGroups = listOperationGroups(dpgContext, client, true);
-  for (const operationGroup of operationGroups) {
-    const operations = listOperationsInOperationGroup(
-      dpgContext,
-      operationGroup
-    );
+  const subClients = listSubClients(dpgContext, client, true);
+  for (const subClient of subClients) {
+    const operations = listOperationsInClient(dpgContext, subClient);
     for (const op of operations) {
       const route = ignoreDiagnostics(getHttpOperation(program, op));
       // ignore overload base operation

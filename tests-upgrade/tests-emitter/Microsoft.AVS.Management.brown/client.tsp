@@ -303,7 +303,7 @@ namespace Customization;
 @@clientName(ResourceSkuZoneDetails, "AvsResourceSkuZoneDetails", "csharp");
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface WorkloadNetworks {
   list is Microsoft.AVS.WorkloadNetworks.list;
   get is Microsoft.AVS.WorkloadNetworks.get;
@@ -392,83 +392,83 @@ interface WorkloadNetworks {
 
 // operation group per interface
 
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Operations extends Microsoft.AVS.Operations {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Locations extends Microsoft.AVS.Locations {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface PrivateClouds extends Microsoft.AVS.PrivateClouds {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Clusters extends Microsoft.AVS.Clusters {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Datastores extends Microsoft.AVS.Datastores {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface HcxEnterpriseSites extends Microsoft.AVS.HcxEnterpriseSites {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Authorizations extends Microsoft.AVS.Authorizations {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface GlobalReachConnections extends Microsoft.AVS.GlobalReachConnections {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface CloudLinks extends Microsoft.AVS.CloudLinks {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Addons extends Microsoft.AVS.Addons {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface VirtualMachines extends Microsoft.AVS.VirtualMachines {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface PlacementPolicies extends Microsoft.AVS.PlacementPolicies {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface ScriptPackages extends Microsoft.AVS.ScriptPackages {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface ScriptCmdlets extends Microsoft.AVS.ScriptCmdlets {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface ScriptExecutions extends Microsoft.AVS.ScriptExecutions {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface IscsiPaths extends Microsoft.AVS.IscsiPaths {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Hosts extends Microsoft.AVS.Hosts {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface ProvisionedNetworks extends Microsoft.AVS.ProvisionedNetworks {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface Skus extends Microsoft.AVS.Skus {}
 
 #suppress "@azure-tools/typespec-azure-resource-manager/arm-resource-interface-requires-decorator" "operationGroup"
-@operationGroup
+@operationGroup("csharp,java,go,javascript,python")
 interface PureStoragePolicies extends Microsoft.AVS.PureStoragePolicies {}
 
 // model

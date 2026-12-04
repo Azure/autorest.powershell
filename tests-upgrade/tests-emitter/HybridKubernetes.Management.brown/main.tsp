@@ -61,6 +61,6 @@ interface Operations {
     @path
     @segment("providers")
     @doc("The provider namespace (this parameter will not show up in operations).")
-    provider: "Microsoft.ThisWillBeReplaced",
+    provider: "Microsoft.Kubernetes",
   ): ArmResponse<OperationList> | ErrorResponse;
 }

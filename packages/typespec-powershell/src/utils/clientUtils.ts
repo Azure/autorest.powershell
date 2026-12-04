@@ -11,7 +11,7 @@ import {
 
 export function getClients(psContext: SdkContext): SdkClient[] {
   const services = new Set<Namespace>();
-  listClients(psContext).forEach((c) => services.add(c.service));
+  listClients(psContext).forEach((c) => c.services.forEach((s) => services.add(s)));
   const rawServiceNamespaces = listAllServiceNamespaces(psContext);
   if (services.size === 0 && rawServiceNamespaces.length > 0) {
     // If no clients are found, fall back to raw service namespaces
@@ -22,13 +22,10 @@ export function getClients(psContext: SdkContext): SdkClient[] {
     return {
       kind: "SdkClient",
       name: clientName,
-      service: service,
+      services: [service],
       type: service,
-      arm: Boolean(psContext.arm),
-      crossLanguageDefinitionId: `${getNamespaceFullName(
-        service
-      )}.${clientName}`,
-      subOperationGroups: []
+      clientPath: clientName,
+      subClients: []
     };
   });
 }
@@ -41,7 +38,8 @@ function isArm(service: Namespace): boolean {
 
 export function listOperations(client: SdkClient): Operation[] {
   const operations = [];
-  const queue: (Namespace | Interface)[] = [client.service];
+  const service = client.services[0];
+  const queue: (Namespace | Interface)[] = [service];
   while (queue.length > 0) {
     const current = queue.shift()!;
     if (
@@ -51,7 +49,7 @@ export function listOperations(client: SdkClient): Operation[] {
           getNamespaceFullName(d.definition?.namespace) ===
           "Azure.ClientGenerator.Core"
       ) &&
-      current !== client.service
+      current !== service
     ) {
       continue;
     }

@@ -1,8 +1,6 @@
 import {
   SdkClient,
-  SdkContext,
-  listOperationGroups,
-  listOperationsInOperationGroup
+  SdkContext
 } from "@azure-tools/typespec-client-generator-core";
 import { ignoreDiagnostics, Model, Program, Type } from "@typespec/compiler";
 import { getHttpOperation, HttpOperation } from "@typespec/http";
