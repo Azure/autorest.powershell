@@ -1743,6 +1743,7 @@ op protectionIntentResourcesCreateOrUpdate(
   fabricName: string,
 
   #suppress "@azure-tools/typespec-azure-core/documentation-required" "override"
+  @path
   intentObjectName: string,
   #suppress "@azure-tools/typespec-azure-core/documentation-required" "override"
   parameters: ProtectionIntentResource,
@@ -1771,6 +1772,7 @@ op protectionIntentResourcesDelete(
   fabricName: string,
 
   #suppress "@azure-tools/typespec-azure-core/documentation-required" "override"
+  @path
   intentObjectName: string,
 ): ArmDeletedNoContentResponse;
 
@@ -1797,6 +1799,7 @@ op protectionIntentResourcesGet(
   fabricName: string,
 
   #suppress "@azure-tools/typespec-azure-core/documentation-required" "override"
+  @path
   intentObjectName: string,
 ): ProtectionIntentResource;
 
