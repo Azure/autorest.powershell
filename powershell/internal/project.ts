@@ -36,6 +36,38 @@ import {
 } from '@autorest/codemodel';
 import { TspHost } from '../utils/tsp-host';
 
+/**
+ * Escapes a value for embedding inside a PowerShell single-quoted string literal.
+ * PowerShell also treats the curly quotes U+2018..U+201B as single-quote delimiters.
+ */
+export function escapePsSingleQuoted(value: unknown): string {
+  return `${value ?? ''}`.replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q);
+}
+
+/** Escapes a value for embedding inside a regular (non-verbatim) C# string literal. */
+export function escapeCSharpString(value: unknown): string {
+  return `${value ?? ''}`
+    .replace(/\\/g, '\\\\')
+    .replace(/"/g, '\\"')
+    .replace(/\r/g, '\\r')
+    .replace(/\n/g, '\\n');
+}
+
+/** Escapes a value for embedding as XML element text or attribute value. */
+export function escapeXml(value: unknown): string {
+  return `${value ?? ''}`
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+/** Escapes a value for a PowerShell single-quoted literal inside a .psd1 emitted from a C# string literal (ExportPsd1.cs). */
+function escapePsd1InCSharp(value: unknown): string {
+  return escapeCSharpString(escapePsSingleQuoted(value));
+}
+
 export type Schema = T.SchemaT<
   LanguageDetails<SchemaDetails>,
   LanguageDetails<PropertyDetails>
@@ -51,6 +83,12 @@ export interface Metadata {
   companyName: string;
   licenseUri: string;
   projectUri: string;
+  // Pre-escaped forms of the values above for the templates that embed them as code.
+  descriptionAsPsLiteral: string;
+  authorsAsPsd1String: string;
+  companyNameAsPsd1String: string;
+  copyrightAsPsd1String: string;
+  descriptionAsPsd1String: string;
   requiredModules: Array<PsRequiredModule>;
   requiredModulesAsString: string;
   requiredAssemblies: Array<string>;
@@ -152,6 +190,7 @@ export class Project extends codeDomProject {
   public gitAttributes!: string;
   public propertiesExcludedForTableview!: string;
   public readme!: string;
+  // Escaped for embedding in PowerShell single-quoted literals in build-module.ps1.
   public afterBuildTasksPath!: string;
   public afterBuildTasksArgs!: string;
   public assemblyInfoPath!: string;
@@ -282,7 +321,7 @@ export class Project extends codeDomProject {
         <ConcatArray<ModelCmdletDirective>>values(directive['model-cmdlet']).toArray()
       );
     }
-    this.modelCmdletsInPS = this.modelCmdlets.map(each => `@{modelName="${each['model-name']}"; cmdletName="${each['cmdlet-name'] || ''}"}`).join(', ') || '';
+    this.modelCmdletsInPS = this.modelCmdlets.map(each => `@{modelName='${escapePsSingleQuoted(each['model-name'])}'; cmdletName='${escapePsSingleQuoted(each['cmdlet-name'] || '')}'}`).join(', ') || '';
     // input handlers
     this.inputHandlers = await this.state.getValue('input-handlers', []);
     // Flags
@@ -353,10 +392,10 @@ export class Project extends codeDomProject {
     this.gitIgnore = `${this.baseFolder}/.gitignore`;
     this.gitAttributes = `${this.baseFolder}/.gitattributes`;
     this.readme = `${this.baseFolder}/README.md`;
-    this.afterBuildTasksPath = await this.state.getValue('after-build-tasks-path', '');
+    this.afterBuildTasksPath = escapePsSingleQuoted(await this.state.getValue('after-build-tasks-path', ''));
 
     const afterBuildTasksArgsDictionary: Dictionary<string> = await this.state.getValue<Dictionary<string>>('after-build-tasks-args', {});
-    this.afterBuildTasksArgs = JSON.stringify(afterBuildTasksArgsDictionary);
+    this.afterBuildTasksArgs = escapePsSingleQuoted(JSON.stringify(afterBuildTasksArgsDictionary));
 
     this.assemblyInfoPath = await this.state.getValue('assemblyInfo-path', '');
     this.assemblyCompany = await this.state.getValue('assembly-company', '');
@@ -407,11 +446,17 @@ export class Project extends codeDomProject {
     if (this.metadata) {
       this.metadata = {
         ...this.metadata,
+        descriptionAsPsLiteral: escapePsSingleQuoted(this.metadata.description),
+        authorsAsPsd1String: escapePsd1InCSharp(this.metadata.authors),
+        companyNameAsPsd1String: escapePsd1InCSharp(this.metadata.companyName),
+        copyrightAsPsd1String: escapePsd1InCSharp(this.metadata.copyright),
+        descriptionAsPsd1String: escapePsd1InCSharp(this.metadata.description),
+        // The *AsString values below are only embedded in C# string literals in ExportPsd1.cs.
         requiredModulesAsString: this.metadata.requiredModules
           ? this.metadata.requiredModules
             .map(
               (m) =>
-                `@{ModuleName = '${m.name}'; ModuleVersion = '${m.version}'}`
+                `@{ModuleName = '${escapePsd1InCSharp(m.name)}'; ModuleVersion = '${escapePsd1InCSharp(m.version)}'}`
             )
             ?.join(', ')
           : 'undefined',
@@ -444,6 +489,6 @@ export class Project extends codeDomProject {
   }
 
   private convertToPsListAsString(items: Array<string>): string {
-    return items ? items.map((i) => `'${i}'`).join(', ') : 'undefined';
+    return items ? items.map((i) => `'${escapePsd1InCSharp(i)}'`).join(', ') : 'undefined';
   }
 }

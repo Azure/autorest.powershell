@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AutorestExtensionHost as Host } from '@autorest/extension-base';
-import { Project } from '../internal/project';
+import { Project, escapeXml } from '../internal/project';
 
 function removeCd(path: string): string {
   return path.startsWith('./') ? path.replace('./', '') : path;
@@ -20,15 +20,15 @@ export async function generateNuspec(project: Project) {
   <metadata>
     <id>${project.moduleName}</id>
     <version>${project.moduleVersion}</version>
-    <authors>${project.metadata.authors}</authors>
-    <owners>${project.metadata.owners}</owners>
+    <authors>${escapeXml(project.metadata.authors)}</authors>
+    <owners>${escapeXml(project.metadata.owners)}</owners>
     <requireLicenseAcceptance>${project.metadata.requireLicenseAcceptance}</requireLicenseAcceptance>
-    <licenseUrl>${project.metadata.licenseUri}</licenseUrl>
-    <projectUrl>${project.metadata.projectUri}</projectUrl>
-    <description>${project.metadata.description}</description>
+    <licenseUrl>${escapeXml(project.metadata.licenseUri)}</licenseUrl>
+    <projectUrl>${escapeXml(project.metadata.projectUri)}</projectUrl>
+    <description>${escapeXml(project.metadata.description)}</description>
     <releaseNotes></releaseNotes>
-    <copyright>${project.metadata.copyright}</copyright>
-    <tags>${project.metadata.tags}</tags>${dependencies}
+    <copyright>${escapeXml(project.metadata.copyright)}</copyright>
+    <tags>${escapeXml(project.metadata.tags)}</tags>${dependencies}
   </metadata>
   <files>
     <file src="${removeCd(project.formatPs1xml)}" />

@@ -74,10 +74,10 @@ namespace Microsoft.Rest.ClientRuntime.PowerShell
                 sb.AppendLine($@"{Indent}RootModule = '{"${$project.psm1}"}'");
                 sb.AppendLine($@"{Indent}ModuleVersion = '{version}'");
                 sb.AppendLine($@"{Indent}CompatiblePSEditions = 'Core', 'Desktop'");
-                sb.AppendLine($@"{Indent}Author = '{"${$project.metadata.authors}"}'");
-                sb.AppendLine($@"{Indent}CompanyName = '{"${$project.metadata.companyName}"}'");
-                sb.AppendLine($@"{Indent}Copyright = '{"${$project.metadata.copyright}"}'");
-                sb.AppendLine($@"{Indent}Description = '{"${$project.metadata.description}"}'");
+                sb.AppendLine($@"{Indent}Author = '{"${$project.metadata.authorsAsPsd1String}"}'");
+                sb.AppendLine($@"{Indent}CompanyName = '{"${$project.metadata.companyNameAsPsd1String}"}'");
+                sb.AppendLine($@"{Indent}Copyright = '{"${$project.metadata.copyrightAsPsd1String}"}'");
+                sb.AppendLine($@"{Indent}Description = '{"${$project.metadata.descriptionAsPsd1String}"}'");
                 sb.AppendLine($@"{Indent}PowerShellVersion = '5.1'");
                 sb.AppendLine($@"{Indent}DotNetFrameworkVersion = '4.7.2'");
 
