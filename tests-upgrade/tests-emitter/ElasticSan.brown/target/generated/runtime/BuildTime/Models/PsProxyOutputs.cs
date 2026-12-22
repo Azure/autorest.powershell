@@ -496,14 +496,15 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.ElasticSan.Runtime.PowerShell
             {
                 examples = examples + ".Example" + "\r\n" + example.Code + "\r\n";
             }
-            return $@"<#
-.Synopsis
+            var body = $@".Synopsis
 {CommentInfo.Synopsis.ToDescriptionFormat(false)}
 .Description
 {CommentInfo.Description.ToDescriptionFormat(false)}
 {examples}{inputsText}{outputsText}{notesText}
 .Link
-{CommentInfo.OnlineVersion}{relatedLinksText}{externalUrlsText}
+{CommentInfo.OnlineVersion}{relatedLinksText}{externalUrlsText}";
+            return $@"<#
+{body.EscapeBlockCommentTerminator()}
 #>
 ";
         }
@@ -665,6 +666,9 @@ namespace Microsoft.Azure.PowerShell.Cmdlets.ElasticSan.Runtime.PowerShell
         public static string ToPsSingleLine(this string value, string replacer = " ") => value.ReplaceNewLines(replacer, new[] { "<br>", "\r\n", "\n" });
 
         public static string ToPsStringLiteral(this string value) => value?.Replace("'", "''").Replace("‘", "''").Replace("’", "''").ToPsSingleLine().Trim() ?? String.Empty;
+
+        // Prevents text embedded in a PowerShell '<# ... #>' block comment from closing the comment early.
+        public static string EscapeBlockCommentTerminator(this string value) => value?.Replace("#>", "# >") ?? String.Empty;
 
         public static string JoinIgnoreEmpty(this IEnumerable<string> values, string separator) => String.Join(separator, values?.Where(v => !String.IsNullOrEmpty(v)));
 
