@@ -132,7 +132,7 @@ $examplesFolder = Join-Path $PSScriptRoot 'examples'
 $null = New-Item -ItemType Directory -Force -Path $examplesFolder
 
 Write-Host -ForegroundColor Green 'Creating cmdlets for specified models...'
-$modelCmdlets = @(@{modelName="StorageTaskOperation"; cmdletName="New-AzStorageActionTaskOperationObject"}, @{modelName="StorageTaskPreviewBlobProperties"; cmdletName="New-AzStorageActionTaskPreviewBlobPropertiesObject"}, @{modelName="StorageTaskPreviewKeyValueProperties"; cmdletName="New-AzStorageActionTaskPreviewKeyValuePropertiesObject"})
+$modelCmdlets = @(@{modelName='StorageTaskOperation'; cmdletName='New-AzStorageActionTaskOperationObject'}, @{modelName='StorageTaskPreviewBlobProperties'; cmdletName='New-AzStorageActionTaskPreviewBlobPropertiesObject'}, @{modelName='StorageTaskPreviewKeyValueProperties'; cmdletName='New-AzStorageActionTaskPreviewKeyValuePropertiesObject'})
 $modelCmdletFolder = Join-Path (Join-Path $PSScriptRoot './custom') 'autogen-model-cmdlets'
 if (Test-Path $modelCmdletFolder) {
   $null = Remove-Item -Force -Recurse -Path $modelCmdletFolder
