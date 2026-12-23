@@ -44,7 +44,8 @@ function escapePsd1InCSharp(value: unknown): string {
 
 /** Escapes the characters that are expanded inside a PowerShell double-quoted string ('"' is expected to be already doubled). */
 function escapePsDoubleQuotedExpansion(value: string): string {
-  return value.replace(/`/g, '``').replace(/\$/g, '`$');
+  // PowerShell also treats the curly double quotes as '"'; doubling escapes them like '""'.
+  return value.replace(/`/g, '``').replace(/\$/g, '`$').replace(/[\u201C\u201D\u201E]/g, (q) => q + q);
 }
 
 // Config values below are embedded verbatim into generated PowerShell, C#, XML and file names,
@@ -54,6 +55,7 @@ const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
 const UNSAFE_PATH_CHARS = /['"`$;<>&|\r\n\0\u2018\u2019\u201A\u201B\u201C\u201D\u201E]/;
 const SAFE_URL_PREFIX = /^https?:\/\/[^\s'"`$<>#\u2018\u2019\u201A\u201B\u201C\u201D\u201E]*$/;
 const SAFE_IDENTIFIER = /^[A-Za-z0-9_]*$/;
+const SAFE_CSHARP_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const SAFE_NAMESPACE = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
 // Same Semantic Versioning pattern that ExportPsd1.cs enforces at build time.
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
@@ -185,6 +187,7 @@ export class Project extends codeDomProject {
   public gitIgnore!: string;
   public gitAttributes!: string;
   public propertiesExcludedForTableview!: string;
+  public excludedTableviewProperties!: Array<string>;
   public readme!: string;
   // Escaped for embedding in PowerShell single-quoted literals in build-module.ps1.
   public afterBuildTasksPath!: string;
@@ -407,6 +410,7 @@ export class Project extends codeDomProject {
         <any>await this.state.getValue('exclude-tableview-properties', [])
       ).toArray()
     );
+    this.excludedTableviewProperties = excludedList ?? [];
     this.propertiesExcludedForTableview = excludedList
       ? excludedList.join(',')
       : '';
@@ -569,6 +573,26 @@ export class Project extends codeDomProject {
     // emitted as the PowerShell literal $true/$false (e.g. run-module.ps1)
     if (this.azure !== undefined && typeof this.azure !== 'boolean' && !/^(true|false)$/i.test(`${this.azure}`)) {
       this.reportInvalidSetting('azure', this.azure, 'Expected true or false.');
+    }
+
+    // emitted as XML element text in the .nuspec
+    const requireLicenseAcceptance = this.metadata?.requireLicenseAcceptance;
+    if (requireLicenseAcceptance !== undefined && requireLicenseAcceptance !== null && typeof requireLicenseAcceptance !== 'boolean' && !/^(true|false)$/i.test(`${requireLicenseAcceptance}`)) {
+      this.reportInvalidSetting('metadata.requireLicenseAcceptance', requireLicenseAcceptance, 'Expected true or false.');
+    }
+
+    // embedded in a C# verbatim string (ExportFormatPs1xml.cs)
+    for (const property of this.excludedTableviewProperties) {
+      if (!SAFE_CSHARP_IDENTIFIER.test(`${property}`)) {
+        this.reportInvalidSetting('exclude-tableview-properties', property, 'Expected property names made of letters, digits and \'_\'.');
+      }
+    }
+
+    // used as C# class names and as file names under the custom folder
+    for (const handler of values(this.inputHandlers ?? [])) {
+      if (!SAFE_CSHARP_IDENTIFIER.test(`${handler}`)) {
+        this.reportInvalidSetting('input-handlers', handler, 'Expected a C# class name made of letters, digits and \'_\'.');
+      }
     }
   }
 

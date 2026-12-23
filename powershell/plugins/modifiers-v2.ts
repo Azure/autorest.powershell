@@ -154,6 +154,11 @@ function addParameters(operations: Array<CommandOperation>, parameters: Array<Pa
 async function addInputPipelines(state: State, operations: Array<CommandOperation>, pipeline: Array<HandlerDirective>): Promise<void> {
   const inputHandlers = await state.getValue<Array<string>>('input-handlers', []);
   for (const handler of values(pipeline)) {
+    // the name becomes a C# class name (new <name>()) and a file name under the custom folder
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(`${handler?.name}`)) {
+      state.error(`Invalid input-pipeline handler name: ${JSON.stringify(handler?.name)}. Expected a C# class name made of letters, digits and '_'.`, []);
+      continue;
+    }
     if (!inputHandlers.includes(handler.name)) {
       inputHandlers.push(handler.name);
     }
@@ -163,6 +168,8 @@ async function addInputPipelines(state: State, operations: Array<CommandOperatio
     }
   }
   await state.setValue('input-handlers', inputHandlers);
+  // abort on an invalid handler name, like the other config checks
+  state.checkpoint();
 }
 async function addPipelines(state: State, operations: Array<CommandOperation>, pipelines: PipelineDirective): Promise<void> {
   if (pipelines['input-pipeline']) {
