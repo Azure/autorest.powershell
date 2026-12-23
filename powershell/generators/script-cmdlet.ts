@@ -11,6 +11,11 @@ import { items, values, keys, Dictionary, length } from '@azure-tools/linq';
 import { dotnet, System } from '@azure-tools/codegen-csharp';
 import { PSScriptFile } from '../file-formats/psscript-file';
 import { ClientRuntime } from '../llcsharp/exports';
+import { escapePsBlockComment, toPsLineComment } from '../utils/escape';
+
+const SAFE_VERB = /^[A-Za-z]+$/;
+// .NET / PowerShell type names, optionally generic or array (e.g. System.String, string[], System.Collections.Generic.List[string]).
+const SAFE_TYPE_NAME = /^[A-Za-z_][\w.]*(\[[\w.\[\], ]*\])*$/;
 
 
 interface ScenarioParameter extends Dictionary<any> {
@@ -68,6 +73,14 @@ export async function generateScriptCmdlets(project: Project) {
     command.variant = command.variant ? `_${pascalCase(command.variant)}` : '';
     command.subject = pascalCase(command.subject);
 
+    // verb, output and parameter types are emitted as PowerShell code, so reject anything that is not a plain name.
+    const invalidTypes = [command.output, ...values(command.parameters ?? {}).toArray().map(p => p?.type)]
+      .filter(t => t !== undefined && t !== null && t !== '' && !SAFE_TYPE_NAME.test(`${t}`));
+    if (!SAFE_VERB.test(`${command.verb}`) || invalidTypes.length > 0) {
+      project.state.error(`Scenario command has an invalid verb or type name : ${serialize(command)}`, []);
+      continue;
+    }
+
     const filename = `${project.customFolder}/${command.verb}-${command.subject}${command.variant}.ps1`;
     const content = await project.state.readFile(filename);
 
@@ -79,11 +92,11 @@ export async function generateScriptCmdlets(project: Project) {
       script.add(function* () {
         yield `<#
 .Synopsis
-${command.description || ''}
+${escapePsBlockComment(command.description || '')}
 .Description
-${command.description || ''}
+${escapePsBlockComment(command.description || '')}
 .Link
-${command.link || ''}
+${escapePsBlockComment(command.link || '')}
 #>`;
 
         yield `function ${command.verb}-${command.subject}${command.variant} {`;
@@ -98,7 +111,7 @@ ${command.link || ''}
             yield indent(`[Parameter(${parameter.required === false ? '' : 'Mandatory'})]`);
             yield indent(`[${getType(parameter.type)}]`);
             if (parameter.description) {
-              yield indent(`# ${parameter.description}`);
+              yield indent(`# ${toPsLineComment(parameter.description)}`);
             }
             yield indent(`$\{${pascalCase(name)}\},`);
             yield '';

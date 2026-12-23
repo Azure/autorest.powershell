@@ -17,6 +17,7 @@ import {
 import { ClientRuntime, EventListener, Schema, ArrayOf, EnumImplementation } from '../llcsharp/exports';
 import { NullableBoolean, Alias, ArgumentCompleterAttribute, PSArgumentCompleterAttribute, AsyncCommandRuntime, AsyncJob, CmdletAttribute, ErrorCategory, ErrorRecord, Events, IDynamicParameters, InvocationInfo, OutputTypeAttribute, ParameterAttribute, PSCmdlet, PSCredential, SwitchParameter, ValidateNotNull, verbEnum, GeneratedAttribute, DescriptionAttribute, ExternalDocsAttribute, CategoryAttribute, ParameterCategory, ProfileAttribute, PSObject, InternalExportAttribute, ExportAsAttribute, DefaultRunspace, RunspaceFactory, AllowEmptyCollectionAttribute, DoNotExportAttribute, HttpPathAttribute, NotSuggestDefaultParameterSetAttribute } from '../internal/powershell-declarations';
 import { State } from '../internal/state';
+import { escapeCSharpString } from '../utils/escape';
 import { Channel } from '@autorest/extension-base';
 import { IParameter } from '@azure-tools/codemodel-v3/dist/code-model/components';
 import { IParameter as NewIParameter } from '../utils/components';
@@ -185,28 +186,33 @@ export function addPSArgumentCompleterAttribute(targetProperty: Property, parame
   targetProperty.add(new Attribute(PSArgumentCompleterAttribute, { parameters: [`${enumValues}`] }));
 }
 
+// Renders a directive-supplied value as a C# string literal for attribute arguments.
+function csString(value: unknown): string {
+  return `"${escapeCSharpString(value)}"`;
+}
+
 export function addParameterBreakingChange(targetProperty: Property, parameter: any) {
   if (parameter.breakingChange) {
     const parameters = [];
-    parameters.push(`"${parameter.breakingChange.parameterName}"`);
+    parameters.push(csString(parameter.breakingChange.parameterName));
     if (!parameter.breakingChange.deprecateByVersion || !parameter.breakingChange.deprecateByAzVersion) {
       throw new Error(`breakingChange.deprecateByVersion and breakingChange.deprecateByAzVersion must be set for ${parameter.name}`);
     }
-    parameters.push(`"${parameter.breakingChange.deprecateByAzVersion}"`);
-    parameters.push(`"${parameter.breakingChange.deprecateByVersion}"`);
-    if (parameter.breakingChange.changeInEfectByDate) parameters.push(`"${parameter.breakingChange.changeInEfectByDate}"`);
-    if (parameter.breakingChange.replacement) parameters.push(`ReplaceMentCmdletParameterName="${parameter.breakingChange.replacement}"`);
-    if (parameter.breakingChange.isBecomingMandatory) parameters.push(`IsBecomingMandatory=${parameter.breakingChange.isBecomingMandatory}`);
-    if (parameter.breakingChange.changeDescription) parameters.push(`ChangeDescription="${parameter.breakingChange.changeDescription}"`);
+    parameters.push(csString(parameter.breakingChange.deprecateByAzVersion));
+    parameters.push(csString(parameter.breakingChange.deprecateByVersion));
+    if (parameter.breakingChange.changeInEfectByDate) parameters.push(csString(parameter.breakingChange.changeInEfectByDate));
+    if (parameter.breakingChange.replacement) parameters.push(`ReplaceMentCmdletParameterName=${csString(parameter.breakingChange.replacement)}`);
+    if (parameter.breakingChange.isBecomingMandatory) parameters.push(`IsBecomingMandatory=${`${parameter.breakingChange.isBecomingMandatory}`.toLowerCase() === 'false' ? 'false' : 'true'}`);
+    if (parameter.breakingChange.changeDescription) parameters.push(`ChangeDescription=${csString(parameter.breakingChange.changeDescription)}`);
     if (parameter.breakingChange.newParameterType) {
       // If old type is set in directive, use it, otherwise try to get the type from the schema
       if (parameter.breakingChange.oldParamaterType) {
-        parameters.push(`OldParamaterType="${parameter.breakingChange.oldParamaterType}"`);
+        parameters.push(`OldParamaterType=${csString(parameter.breakingChange.oldParamaterType)}`);
       } else {
         // for primitive types, should use name, otherwise use fullname which contains namespace
-        parameters.push(`OldParamaterType="${parameter.schema.language.csharp.fullname.startsWith('<') ? parameter.schema.language.csharp.name : parameter.schema.language.csharp.fullname}"`);
+        parameters.push(`OldParamaterType=${csString(parameter.schema.language.csharp.fullname.startsWith('<') ? parameter.schema.language.csharp.name : parameter.schema.language.csharp.fullname)}`);
       }
-      parameters.push(`NewParameterType="${parameter.breakingChange.newParameterType}"`);
+      parameters.push(`NewParameterType=${csString(parameter.breakingChange.newParameterType)}`);
     }
     targetProperty.add(new Attribute(ClientRuntime.ParameterBreakingChangeAttribute, {
       parameters: parameters
@@ -2364,32 +2370,32 @@ export class CmdletClass extends Class {
         // use GenericBreakingChangeAttribute because CmdletBreakingChangeAttribute has a predefined message that's weired
         // when the change description is present https://github.com/Azure/autorest.powershell/issues/1487
         parameters.push('""');
-        parameters.push(`"${breakingChange.cmdlet.deprecateByAzVersion}"`);
-        parameters.push(`"${breakingChange.cmdlet.deprecateByVersion}"`);
-        if (breakingChange.cmdlet.changeInEfectByDate) parameters.push(`"${breakingChange.cmdlet.changeInEfectByDate}"`);
-        parameters.push(`ChangeDescription = "${breakingChange.cmdlet.changeDescription}"`);
+        parameters.push(csString(breakingChange.cmdlet.deprecateByAzVersion));
+        parameters.push(csString(breakingChange.cmdlet.deprecateByVersion));
+        if (breakingChange.cmdlet.changeInEfectByDate) parameters.push(csString(breakingChange.cmdlet.changeInEfectByDate));
+        parameters.push(`ChangeDescription = ${csString(breakingChange.cmdlet.changeDescription)}`);
         return new Attribute(ClientRuntime.GenericBreakingChangeAttribute, { parameters: parameters });
       } else {
         // use CmdletBreakingChangeAttribute
-        parameters.push(`"${breakingChange.cmdlet.deprecateByAzVersion}"`);
-        parameters.push(`"${breakingChange.cmdlet.deprecateByVersion}"`);
-        if (breakingChange.cmdlet.changeInEfectByDate) parameters.push(`"${breakingChange.cmdlet.changeInEfectByDate}"`);
-        if (breakingChange.cmdlet.replacement) parameters.push(`ReplacementCmdletName = "${breakingChange.cmdlet.replacement}"`);
-        if (breakingChange.cmdlet.changeDescription) parameters.push(`ChangeDescription = "${breakingChange.cmdlet.changeDescription}"`);
+        parameters.push(csString(breakingChange.cmdlet.deprecateByAzVersion));
+        parameters.push(csString(breakingChange.cmdlet.deprecateByVersion));
+        if (breakingChange.cmdlet.changeInEfectByDate) parameters.push(csString(breakingChange.cmdlet.changeInEfectByDate));
+        if (breakingChange.cmdlet.replacement) parameters.push(`ReplacementCmdletName = ${csString(breakingChange.cmdlet.replacement)}`);
+        if (breakingChange.cmdlet.changeDescription) parameters.push(`ChangeDescription = ${csString(breakingChange.cmdlet.changeDescription)}`);
 
         return new Attribute(ClientRuntime.CmdletBreakingChangeAttribute, { parameters: parameters });
       }
     }
     if (breakingChange.variant) {
       const parameters = [];
-      parameters.push(`new string[] {"${breakingChange.variant.name}"}`);
+      parameters.push(`new string[] {${csString(breakingChange.variant.name)}}`);
       if (!breakingChange.variant.deprecateByVersion || !breakingChange.variant.deprecateByAzVersion) {
         throw new Error('Cmdlet breaking change requires both \'deprecateByVersion\' and \'deprecateByAzVersion\', please refer to https://github.com/Azure/azure-powershell/blob/main/documentation/development-docs/breakingchange-for-autogen-module.md for more details.');
       }
-      parameters.push(`"${breakingChange.variant.deprecateByAzVersion}"`);
-      parameters.push(`"${breakingChange.variant.deprecateByVersion}"`);
-      if (breakingChange.variant.changeInEfectByDate) parameters.push(`"${breakingChange.variant.changeInEfectByDate}"`);
-      if (breakingChange.variant.changeDescription) parameters.push(`ChangeDescription = "${breakingChange.variant.changeDescription}"`);
+      parameters.push(csString(breakingChange.variant.deprecateByAzVersion));
+      parameters.push(csString(breakingChange.variant.deprecateByVersion));
+      if (breakingChange.variant.changeInEfectByDate) parameters.push(csString(breakingChange.variant.changeInEfectByDate));
+      if (breakingChange.variant.changeDescription) parameters.push(`ChangeDescription = ${csString(breakingChange.variant.changeDescription)}`);
 
       return new Attribute(ClientRuntime.ParameterSetBreakingChangeAttribute, { parameters: parameters });
     }
@@ -2397,28 +2403,28 @@ export class CmdletClass extends Class {
       const parameters = [];
       // if deprecated output types are set in directive, use it
       if (breakingChange.output.deprecatedCmdLetOutputType) {
-        parameters.push(`"${breakingChange.output.deprecatedCmdLetOutputType}"`);
+        parameters.push(csString(breakingChange.output.deprecatedCmdLetOutputType));
       } else {
-        parameters.push(`"${outputTypes.values().next().value.replace(/typeof\((.*)\)/, '$1')}"`);
+        parameters.push(csString(outputTypes.values().next().value.replace(/typeof\((.*)\)/, '$1')));
       }
       if (!breakingChange.output.deprecateByVersion || !breakingChange.output.deprecateByAzVersion) {
         throw new Error('Cmdlet breaking change requires both \'deprecateByVersion\' and \'deprecateByAzVersion\', please refer to https://github.com/Azure/azure-powershell/blob/main/documentation/development-docs/breakingchange-for-autogen-module.md for more details.');
       }
-      parameters.push(`"${breakingChange.output.deprecateByAzVersion}"`);
-      parameters.push(`"${breakingChange.output.deprecateByVersion}"`);
-      if (breakingChange.output.changeInEfectByDate) parameters.push(`"${breakingChange.output.changeInEfectByDate}"`);
-      if (breakingChange.output.replacement) parameters.push(`ReplacementCmdletOutputType = "${breakingChange.output.replacement}"`);
+      parameters.push(csString(breakingChange.output.deprecateByAzVersion));
+      parameters.push(csString(breakingChange.output.deprecateByVersion));
+      if (breakingChange.output.changeInEfectByDate) parameters.push(csString(breakingChange.output.changeInEfectByDate));
+      if (breakingChange.output.replacement) parameters.push(`ReplacementCmdletOutputType = ${csString(breakingChange.output.replacement)}`);
       if (breakingChange.output.deprecatedOutputProperties) {
         const properties: Array<string> = Object.assign([], breakingChange.output.deprecatedOutputProperties);
-        properties.forEach((element, index) => properties[index] = '"' + element + '"');
+        properties.forEach((element, index) => properties[index] = csString(element));
         parameters.push(`DeprecatedOutputProperties = new string[] {${properties.join(',')}}`);
       }
       if (breakingChange.output.newOutputProperties) {
         const properties: Array<string> = Object.assign([], breakingChange.output.newOutputProperties);
-        properties.forEach((element, index) => properties[index] = '"' + element + '"');
+        properties.forEach((element, index) => properties[index] = csString(element));
         parameters.push(`NewOutputProperties = new string[] {${properties.join(',')} } `);
       }
-      if (breakingChange.output.changeDescription) parameters.push(`ChangeDescription = "${breakingChange.output.changeDescription}"`);
+      if (breakingChange.output.changeDescription) parameters.push(`ChangeDescription = ${csString(breakingChange.output.changeDescription)}`);
 
       return new Attribute(ClientRuntime.OutputBreakingChangeAttribute, { parameters: parameters });
     }

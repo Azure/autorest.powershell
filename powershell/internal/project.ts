@@ -35,38 +35,24 @@ import {
   SchemaType,
 } from '@autorest/codemodel';
 import { TspHost } from '../utils/tsp-host';
-
-/**
- * Escapes a value for embedding inside a PowerShell single-quoted string literal.
- * PowerShell also treats the curly quotes U+2018..U+201B as single-quote delimiters.
- */
-export function escapePsSingleQuoted(value: unknown): string {
-  return `${value ?? ''}`.replace(/['\u2018\u2019\u201A\u201B]/g, (q) => q + q);
-}
-
-/** Escapes a value for embedding inside a regular (non-verbatim) C# string literal. */
-export function escapeCSharpString(value: unknown): string {
-  return `${value ?? ''}`
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\r/g, '\\r')
-    .replace(/\n/g, '\\n');
-}
-
-/** Escapes a value for embedding as XML element text or attribute value. */
-export function escapeXml(value: unknown): string {
-  return `${value ?? ''}`
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&apos;');
-}
+import { escapePsSingleQuoted, escapeCSharpString } from '../utils/escape';
 
 /** Escapes a value for a PowerShell single-quoted literal inside a .psd1 emitted from a C# string literal (ExportPsd1.cs). */
 function escapePsd1InCSharp(value: unknown): string {
   return escapeCSharpString(escapePsSingleQuoted(value));
 }
+
+/** Escapes the characters that are expanded inside a PowerShell double-quoted string ('"' is expected to be already doubled). */
+function escapePsDoubleQuotedExpansion(value: string): string {
+  return value.replace(/`/g, '``').replace(/\$/g, '`$');
+}
+
+// Config values below are embedded verbatim into generated PowerShell, C#, XML and file names,
+// so they are validated up front instead of being escaped for every one of those contexts.
+const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
+const UNSAFE_PATH_CHARS = /['"`$;<>&|\r\n\0]/;
+const SAFE_URL_PREFIX = /^https?:\/\/[^\s'"`$<>#]*$/;
+const ROOTED_PATH = /^([\\/]|[A-Za-z]:)/;
 
 export type Schema = T.SchemaT<
   LanguageDetails<SchemaDetails>,
@@ -160,6 +146,8 @@ export class Project extends codeDomProject {
   public license!: string;
   public pwshCommentHeader!: string;
   public pwshCommentHeaderForCsharp!: string;
+  // For the header embedded in a PowerShell double-quoted string (create-model-cmdlets.ps1).
+  public pwshCommentHeaderForPsDoubleQuoted!: string;
   public csharpCommentHeader!: string;
   public csharpCommentHeaderForCsharp!: string;
   public cmdletFolder!: string;
@@ -300,6 +288,7 @@ export class Project extends codeDomProject {
       /"/g,
       '""'
     );
+    this.pwshCommentHeaderForPsDoubleQuoted = escapePsDoubleQuotedExpansion(this.pwshCommentHeaderForCsharp);
     this.csharpCommentHeader = comment(
       pwshLicenseHeader
         ? pwshHeaderText(
@@ -392,7 +381,9 @@ export class Project extends codeDomProject {
     this.gitIgnore = `${this.baseFolder}/.gitignore`;
     this.gitAttributes = `${this.baseFolder}/.gitattributes`;
     this.readme = `${this.baseFolder}/README.md`;
-    this.afterBuildTasksPath = escapePsSingleQuoted(await this.state.getValue('after-build-tasks-path', ''));
+    const afterBuildTasksPath: string = await this.state.getValue('after-build-tasks-path', '');
+    this.validateAfterBuildTasksPath(afterBuildTasksPath);
+    this.afterBuildTasksPath = escapePsSingleQuoted(afterBuildTasksPath);
 
     const afterBuildTasksArgsDictionary: Dictionary<string> = await this.state.getValue<Dictionary<string>>('after-build-tasks-args', {});
     this.afterBuildTasksArgs = escapePsSingleQuoted(JSON.stringify(afterBuildTasksArgsDictionary));
@@ -411,6 +402,9 @@ export class Project extends codeDomProject {
     this.propertiesExcludedForTableview = excludedList
       ? excludedList.join(',')
       : '';
+
+    this.validateSettings();
+    this.state.checkpoint();
 
     // add project namespace
     this.serviceNamespace = new ModuleNamespace(this.state);
@@ -485,6 +479,74 @@ export class Project extends codeDomProject {
           this.metadata.aliasesToExport
         ),
       };
+    }
+  }
+
+  private reportInvalidSetting(setting: string, value: unknown, expected: string) {
+    this.state.error(`Invalid value for '${setting}': ${JSON.stringify(value)}. ${expected}`, []);
+  }
+
+  private validateSettings() {
+    const names: Array<[string, string]> = [
+      ['module-name', this.moduleName],
+      ['root-module-name', this.rootModuleName],
+      ['dll-name', this.dllName],
+    ];
+    for (const [setting, value] of names) {
+      if (value && !SAFE_NAME.test(`${value}`)) {
+        this.reportInvalidSetting(setting, value, 'Only letters, digits, \'.\', \'_\' and \'-\' are allowed.');
+      }
+    }
+
+    const paths: Array<[string, string]> = [
+      ['current-folder', this.baseFolder],
+      ['module-folder', this.moduleFolder],
+      ['cmdlet-folder', this.cmdletFolder],
+      ['model-cmdlet-folder', this.modelCmdletFolder],
+      ['custom-cmdlet-folder', this.customFolder],
+      ['utils-cmdlet-folder', this.utilsFolder],
+      ['internal-cmdlet-folder', this.internalFolder],
+      ['test-folder', this.testFolder],
+      ['runtime-folder', this.runtimeFolder],
+      ['api-folder', this.apiFolder],
+      ['bin-folder', this.binFolder],
+      ['obj-folder', this.objFolder],
+      ['exports-folder', this.exportsFolder],
+      ['docs-folder', this.docsFolder],
+      ['dependency-module-folder', this.dependencyModuleFolder],
+      ['examples-folder', this.examplesFolder],
+      ['resources-folder', this.resourcesFolder],
+      ['ux-folder', this.uxFolder],
+      ['csproj', this.csproj],
+      ['dll', this.dll],
+      ['psd1', this.psd1],
+      ['psm1', this.psm1],
+      ['psm1-custom', this.psm1Custom],
+      ['psm1-internal', this.psm1Internal],
+      ['format-ps1xml', this.formatPs1xml],
+      ['nuspec', this.nuspec],
+    ];
+    for (const [setting, value] of paths) {
+      if (value && UNSAFE_PATH_CHARS.test(`${value}`)) {
+        this.reportInvalidSetting(setting, value, 'Paths must not contain quotes, backticks, \'$\', \';\', \'<\', \'>\', \'&\', \'|\' or line breaks.');
+      }
+    }
+
+    if (this.helpLinkPrefix && !SAFE_URL_PREFIX.test(`${this.helpLinkPrefix}`)) {
+      this.reportInvalidSetting('help-link-prefix', this.helpLinkPrefix, 'Expected an http(s) URL without whitespace, quotes, backticks, \'$\', \'<\', \'>\' or \'#\'.');
+    }
+  }
+
+  /**
+   * The after-build script is dot-sourced by build-module.ps1 by design; only accept a plain
+   * relative .ps1 path (joined with the module folder), not a rooted path or one carrying script syntax.
+   */
+  private validateAfterBuildTasksPath(value: string) {
+    if (!value) {
+      return;
+    }
+    if (UNSAFE_PATH_CHARS.test(`${value}`) || ROOTED_PATH.test(`${value}`) || !/\.ps1$/i.test(`${value}`)) {
+      this.reportInvalidSetting('after-build-tasks-path', value, 'Expected a relative path to a .ps1 script without quotes, backticks, \'$\', \';\', \'<\', \'>\', \'&\', \'|\' or line breaks.');
     }
   }
 

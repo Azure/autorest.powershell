@@ -4,7 +4,8 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AutorestExtensionHost as Host } from '@autorest/extension-base';
-import { Project, escapeXml } from '../internal/project';
+import { Project } from '../internal/project';
+import { escapeXml } from '../utils/escape';
 
 function removeCd(path: string): string {
   return path.startsWith('./') ? path.replace('./', '') : path;

@@ -177,7 +177,7 @@ function CreateModelCmdlet {
         $cmdletNameInLowerCase = $cmdletName.ToLower()
         $Script = "
 # ----------------------------------------------------------------------------------
-${$project.pwshCommentHeaderForCsharp}
+${$project.pwshCommentHeaderForPsDoubleQuoted}
 # ----------------------------------------------------------------------------------
 
 <#
