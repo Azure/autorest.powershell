@@ -50,8 +50,13 @@ function escapePsDoubleQuotedExpansion(value: string): string {
 // Config values below are embedded verbatim into generated PowerShell, C#, XML and file names,
 // so they are validated up front instead of being escaped for every one of those contexts.
 const SAFE_NAME = /^[A-Za-z0-9._-]+$/;
-const UNSAFE_PATH_CHARS = /['"`$;<>&|\r\n\0]/;
-const SAFE_URL_PREFIX = /^https?:\/\/[^\s'"`$<>#]*$/;
+// Includes the curly single/double quotes, which PowerShell treats as ' and ".
+const UNSAFE_PATH_CHARS = /['"`$;<>&|\r\n\0\u2018\u2019\u201A\u201B\u201C\u201D\u201E]/;
+const SAFE_URL_PREFIX = /^https?:\/\/[^\s'"`$<>#\u2018\u2019\u201A\u201B\u201C\u201D\u201E]*$/;
+const SAFE_IDENTIFIER = /^[A-Za-z0-9_]*$/;
+const SAFE_NAMESPACE = /^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$/;
+// Same Semantic Versioning pattern that ExportPsd1.cs enforces at build time.
+const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
 const ROOTED_PATH = /^([\\/]|[A-Za-z]:)/;
 
 export type Schema = T.SchemaT<
@@ -75,6 +80,9 @@ export interface Metadata {
   companyNameAsPsd1String: string;
   copyrightAsPsd1String: string;
   descriptionAsPsd1String: string;
+  tagsAsPsd1String: string;
+  licenseUriAsPsd1String: string;
+  projectUriAsPsd1String: string;
   requiredModules: Array<PsRequiredModule>;
   requiredModulesAsString: string;
   requiredAssemblies: Array<string>;
@@ -445,6 +453,10 @@ export class Project extends codeDomProject {
         companyNameAsPsd1String: escapePsd1InCSharp(this.metadata.companyName),
         copyrightAsPsd1String: escapePsd1InCSharp(this.metadata.copyright),
         descriptionAsPsd1String: escapePsd1InCSharp(this.metadata.description),
+        // tags are split on ' ' and each wrapped in '...' by ToPsList() at build time; quotes never contain spaces, so pre-escaping the whole string is safe.
+        tagsAsPsd1String: escapePsd1InCSharp(this.metadata.tags),
+        licenseUriAsPsd1String: escapePsd1InCSharp(this.metadata.licenseUri),
+        projectUriAsPsd1String: escapePsd1InCSharp(this.metadata.projectUri),
         // The *AsString values below are only embedded in C# string literals in ExportPsd1.cs.
         requiredModulesAsString: this.metadata.requiredModules
           ? this.metadata.requiredModules
@@ -535,11 +547,36 @@ export class Project extends codeDomProject {
     if (this.helpLinkPrefix && !SAFE_URL_PREFIX.test(`${this.helpLinkPrefix}`)) {
       this.reportInvalidSetting('help-link-prefix', this.helpLinkPrefix, 'Expected an http(s) URL without whitespace, quotes, backticks, \'$\', \'<\', \'>\' or \'#\'.');
     }
+
+    const identifiers: Array<[string, string]> = [
+      ['prefix', this.prefix],
+      ['subject-prefix', this.subjectPrefix],
+    ];
+    for (const [setting, value] of identifiers) {
+      if (value && !SAFE_IDENTIFIER.test(`${value}`)) {
+        this.reportInvalidSetting(setting, value, 'Only letters, digits and \'_\' are allowed.');
+      }
+    }
+
+    if (this.projectNamespace && !SAFE_NAMESPACE.test(`${this.projectNamespace}`)) {
+      this.reportInvalidSetting('namespace', this.projectNamespace, 'Expected a dotted C# namespace of letters, digits and \'_\'.');
+    }
+
+    if (this.moduleVersion !== undefined && this.moduleVersion !== null && !SEMVER.test(`${this.moduleVersion}`)) {
+      this.reportInvalidSetting('module-version', this.moduleVersion, 'Expected a Semantic Version such as 1.2.3 or 1.2.3-preview.');
+    }
+
+    // emitted as the PowerShell literal $true/$false (e.g. run-module.ps1)
+    if (this.azure !== undefined && typeof this.azure !== 'boolean' && !/^(true|false)$/i.test(`${this.azure}`)) {
+      this.reportInvalidSetting('azure', this.azure, 'Expected true or false.');
+    }
   }
 
   /**
    * The after-build script is dot-sourced by build-module.ps1 by design; only accept a plain
    * relative .ps1 path (joined with the module folder), not a rooted path or one carrying script syntax.
+   * '..' is intentionally allowed: Azure PowerShell modules point at a shared script outside the module
+   * folder (e.g. ../../../tools/BuildScripts/AdaptAutorestModule.ps1), and the config is author-controlled.
    */
   private validateAfterBuildTasksPath(value: string) {
     if (!value) {

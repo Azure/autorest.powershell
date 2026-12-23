@@ -167,9 +167,9 @@ namespace Microsoft.Rest.ClientRuntime.PowerShell
                 {
                     sb.AppendLine($@"{Indent}{Indent}{Indent}Prerelease = '{previewVersion}'");
                 }
-                sb.AppendLine($@"{Indent}{Indent}{Indent}Tags = {"${$project.metadata.tags}".Split(' ').ToPsList().NullIfEmpty() ?? "''"}");
-                sb.AppendLine($@"{Indent}{Indent}{Indent}LicenseUri = '{"${$project.metadata.licenseUri}"}'");
-                sb.AppendLine($@"{Indent}{Indent}{Indent}ProjectUri = '{"${$project.metadata.projectUri}"}'");
+                sb.AppendLine($@"{Indent}{Indent}{Indent}Tags = {"${$project.metadata.tagsAsPsd1String}".Split(' ').ToPsList().NullIfEmpty() ?? "''"}");
+                sb.AppendLine($@"{Indent}{Indent}{Indent}LicenseUri = '{"${$project.metadata.licenseUriAsPsd1String}"}'");
+                sb.AppendLine($@"{Indent}{Indent}{Indent}ProjectUri = '{"${$project.metadata.projectUriAsPsd1String}"}'");
                 sb.AppendLine($@"{Indent}{Indent}{Indent}ReleaseNotes = ''");
                 var profilesList = "${$project.profiles.map(each => `'` + each + `'`).join(', ')}";
                 if (IsAzure && !String.IsNullOrEmpty(profilesList))
