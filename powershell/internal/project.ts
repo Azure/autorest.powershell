@@ -278,7 +278,7 @@ export class Project extends codeDomProject {
     this.profiles = [];
     this.accountsVersionMinimum = '2.7.5';
     this.helpLinkPrefix = await this.state.getValue('help-link-prefix');
-    this.metadata = await this.state.getValue<Metadata>('metadata');
+    this.metadata = await this.state.resolveConfigReferencesDeep(await this.state.getValue<Metadata>('metadata'));
     this.preprocessMetadata();
     this.license = await this.state.getValue('header-text', '');
     const pwshLicenseHeader = await this.state.getValue(
@@ -396,7 +396,7 @@ export class Project extends codeDomProject {
     this.validateAfterBuildTasksPath(afterBuildTasksPath);
     this.afterBuildTasksPath = escapePsSingleQuoted(afterBuildTasksPath);
 
-    const afterBuildTasksArgsDictionary: Dictionary<string> = await this.state.getValue<Dictionary<string>>('after-build-tasks-args', {});
+    const afterBuildTasksArgsDictionary: Dictionary<string> = await this.state.resolveConfigReferencesDeep(await this.state.getValue<Dictionary<string>>('after-build-tasks-args', {}));
     this.afterBuildTasksArgs = escapePsSingleQuoted(JSON.stringify(afterBuildTasksArgsDictionary));
 
     this.assemblyInfoPath = await this.state.getValue('assemblyInfo-path', '');

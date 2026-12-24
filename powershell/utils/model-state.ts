@@ -56,34 +56,57 @@ export class ModelState<T extends Dictionary<any>> extends Initializer {
 
 
   async getValue<V>(key: string, defaultValue?: V): Promise<V> {
-    // check if it's in the model first
-    let value = this.model && this.model.language && this.model.language.default ? (<any>this.model.language.default)[key] : undefined;
-
-    // fall back to the configuration
-    if (value == null || value === undefined) {
-      value = await this.service.getValue(key);
-    }
-
-    // try as a safe eval execution.
-    if (value === null || value === undefined) {
-      try {
-        value = safeEval(key, this.context);
-      }
-      catch {
-        value = null;
-      }
-    }
+    let value = await this.lookupValue(key);
 
     if (defaultValue === undefined && value === null) {
       throw new Error(`No value for configuration key '${key}' was provided`);
     }
 
+    // config strings may reference other config keys as $(key); those are looked up, never evaluated as code.
     if (typeof value === 'string') {
-      value = await this.resolveVariables(value);
+      value = await this.resolveConfigReferences(value);
     }
 
-    // ensure that any content variables are resolved at the end.
     return <V>(value !== null ? value : defaultValue);
+  }
+
+  /** Looks a key up in the model and then in the configuration, without any evaluation. */
+  private async lookupValue(key: string): Promise<any> {
+    // check if it's in the model first
+    let value = this.model && this.model.language && this.model.language.default ? (<any>this.model.language.default)[key] : undefined;
+
+    // fall back to the configuration
+    if (value === null || value === undefined) {
+      value = await this.service.getValue(key);
+    }
+    return value === undefined ? null : value;
+  }
+
+  /** Resolves $(key) references to other config values (recursively); unknown keys are left as-is. */
+  async resolveConfigReferences(input: string): Promise<string> {
+    return this.replaceAll(input, /\$\((.*?)\)/g, async (match) => this.toTemplateText(await this.getValue<any>(match[1], null)));
+  }
+
+  /** Recursively resolves $(key) references in every string of a config object (e.g. metadata). */
+  async resolveConfigReferencesDeep<V>(value: V): Promise<V> {
+    if (typeof value === 'string') {
+      return <V><unknown>await this.resolveConfigReferences(value);
+    }
+    if (Array.isArray(value)) {
+      const items = [];
+      for (const item of value) {
+        items.push(await this.resolveConfigReferencesDeep(item));
+      }
+      return <V><unknown>items;
+    }
+    if (value && typeof value === 'object') {
+      const result: any = {};
+      for (const [k, v] of Object.entries(value)) {
+        result[k] = await this.resolveConfigReferencesDeep(v);
+      }
+      return result;
+    }
+    return value;
   }
 
   async setValue<V>(key: string, value: V) {
@@ -153,27 +176,58 @@ export class ModelState<T extends Dictionary<any>> extends Initializer {
     return value;
   }
 
+  /**
+   * Expands a resource template: $(key) is replaced with the config value and ${expression} with the
+   * result of the template-authored expression (evaluated against $project/$lib/$config).
+   * This is a single pass over the template text: inserted values are never scanned again, so values that
+   * were escaped by the generator cannot smuggle in further $(...) or ${...} expansions.
+   */
   async resolveVariables(input: string): Promise<string> {
-    let output = input;
-    for (const rx of [/\$\((.*?)\)/g, /\$\{(.*?)\}/g]) {
-      /* eslint-disable */
-      for (let match; match = rx.exec(input);) {
-        const text = match[0];
-        const inner = match[1];
-        let value = await this.getValue<any>(inner, null);
+    return this.replaceAll(input, /\$\((.*?)\)|\$\{(.*?)\}/g, async (match) => {
+      const value = match[1] !== undefined
+        ? await this.getValue<any>(match[1], null)
+        : await this.evaluateTemplateExpression(match[2]);
+      return this.toTemplateText(value);
+    });
+  }
 
-        if (value !== undefined && value !== null) {
-          if (typeof value === 'object') {
-            value = JSON.stringify(value, this.replacer, 2);
-          }
-          if (value === '{}') {
-            value = 'true';
-          }
-          output = output.replace(text, value);
-        }
-      }
+  private async evaluateTemplateExpression(expression: string): Promise<any> {
+    const value = await this.lookupValue(expression);
+    if (value !== null) {
+      return typeof value === 'string' ? this.resolveConfigReferences(value) : value;
     }
-    return output;
+    try {
+      const result = safeEval(expression, this.context);
+      return result === undefined ? null : result;
+    } catch {
+      // not an expression (e.g. a PowerShell ${variable} in the template): leave it untouched
+      return null;
+    }
+  }
+
+  /** Converts a looked-up value to template text; null means "leave the placeholder as-is". */
+  private toTemplateText(value: any): string | null {
+    if (value === undefined || value === null) {
+      return null;
+    }
+    if (typeof value === 'object') {
+      value = JSON.stringify(value, this.replacer, 2);
+    }
+    return value === '{}' ? 'true' : `${value}`;
+  }
+
+  /** Replaces every match of a global regex using an async callback; a null result keeps the original text. */
+  private async replaceAll(input: string, rx: RegExp, replacer: (match: RegExpExecArray) => Promise<string | null>): Promise<string> {
+    const parts = new Array<string>();
+    let last = 0;
+    rx.lastIndex = 0;
+    for (let match = rx.exec(input); match !== null; match = rx.exec(input)) {
+      const replacement = await replacer(match);
+      parts.push(input.substring(last, match.index), replacement === null ? match[0] : replacement);
+      last = match.index + match[0].length;
+    }
+    parts.push(input.substring(last));
+    return parts.join('');
   }
 
 

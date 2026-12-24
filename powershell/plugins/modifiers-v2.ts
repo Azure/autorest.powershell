@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { AutorestExtensionHost as Host, Channel } from '@autorest/extension-base';
-import { pascalCase, serialize, safeEval } from '@azure-tools/codegen';
+import { pascalCase, serialize } from '@azure-tools/codegen';
 import { VirtualParameter } from '@autorest/codemodel';
 import { items, values, keys, Dictionary, length } from '@azure-tools/linq';
 import { stat } from 'fs';
@@ -24,6 +24,40 @@ export interface HandlerDirective {
   name: string;
   priority?: number;
 }
+
+const JS_STRING_LITERAL = String.raw`(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')`;
+const REPLACE_CALL = new RegExp(String.raw`^\s*\.replace\(\s*${JS_STRING_LITERAL}\s*,\s*${JS_STRING_LITERAL}\s*\)`);
+
+const JS_STRING_ESCAPES: Record<string, string> = { n: '\n', r: '\r', t: '\t' };
+
+function unescapeJsString(text: string): string {
+  return text.replace(/\\(.)/g, (_, c: string) => JS_STRING_ESCAPES[c] ?? c);
+}
+
+/**
+ * Applies a 'replacement-cmdlet' expression such as $.replace("VNetPeering", "VNewNetPeering") to the cmdlet name.
+ * Only (chained) .replace calls with string literals are supported; the expression is parsed, never evaluated.
+ * Returns undefined when the expression is not in that form.
+ */
+export function applyReplacementCmdletExpression(expression: string, cmdletName: string): string | undefined {
+  if (!expression.startsWith('$')) {
+    return undefined;
+  }
+  let rest = expression.substring(1);
+  let result = cmdletName;
+  do {
+    const call = REPLACE_CALL.exec(rest);
+    if (!call) {
+      return undefined;
+    }
+    const search = unescapeJsString(call[1] ?? call[2]);
+    const replace = unescapeJsString(call[3] ?? call[4]);
+    result = result.replace(search, replace);
+    rest = rest.substring(call[0].length);
+  } while (rest.trim().length > 0);
+  return result;
+}
+
 interface ParameterDirective {
   name: string;
   type: string;
@@ -599,7 +633,12 @@ See https://github.com/Azure/autorest.powershell/blob/main/docs/directives.md#de
                 operation.details.csharp.breakingChange.cmdlet = <any>{};
                 operation.details.csharp.breakingChange.cmdlet.replacement = (breakingChange && breakingChange['replacement-cmdlet']) ? breakingChange['replacement-cmdlet'] : undefined;
                 if (operation.details.csharp.breakingChange.cmdlet.replacement && operation.details.csharp.breakingChange.cmdlet.replacement.startsWith('$.')) {
-                  operation.details.csharp.breakingChange.cmdlet.replacement = safeEval(operation.details.csharp.breakingChange.cmdlet.replacement.replace('$', `"${newCommandName.split('_')[0]}"`));
+                  const replacement = applyReplacementCmdletExpression(operation.details.csharp.breakingChange.cmdlet.replacement, newCommandName.split('_')[0]);
+                  if (replacement === undefined) {
+                    state.error(`Invalid replacement-cmdlet expression: ${JSON.stringify(operation.details.csharp.breakingChange.cmdlet.replacement)}. Expected $.replace("old", "new"), optionally chained.`, []);
+                    state.checkpoint();
+                  }
+                  operation.details.csharp.breakingChange.cmdlet.replacement = replacement;
                 }
                 operation.details.csharp.breakingChange.cmdlet.deprecateByVersion = (breakingChange && breakingChange['deprecated-by-version']) ? breakingChange['deprecated-by-version'] : undefined;
                 operation.details.csharp.breakingChange.cmdlet.deprecateByAzVersion = (breakingChange && breakingChange['deprecated-by-azversion']) ? breakingChange['deprecated-by-azversion'] : undefined;
